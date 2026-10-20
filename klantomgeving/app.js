@@ -191,7 +191,7 @@ async function route() {
 }
 (async function init() {
   if (!DEMO) {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm');
     sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
   const u = await store.user();
