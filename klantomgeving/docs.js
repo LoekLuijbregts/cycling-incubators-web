@@ -820,29 +820,79 @@ export default {
    "Datum of opmerking"
   ],
   "rows": [
-   "01",
-   "02",
-   "03",
-   "04",
-   "05",
-   "06",
-   "07",
-   "08",
-   "09",
-   "10",
-   "11",
-   "12",
-   "13",
-   "14",
-   "15",
-   "16",
-   "17"
+   [
+    "Overeenkomst getekend",
+    ""
+   ],
+   [
+    "Voorschot ontvangen",
+    "factuur ter reservering"
+   ],
+   [
+    "Kennismakingsvragen ingevuld",
+    ""
+   ],
+   [
+    "Brief ingevuld en akkoord",
+    ""
+   ],
+   [
+    "Merkmateriaal ontvangen",
+    "logo en merkregels"
+   ],
+   [
+    "Foto's en video ontvangen",
+    ""
+   ],
+   [
+    "Routes en kaartmateriaal ontvangen",
+    "GPX"
+   ],
+   [
+    "Toegang tot kanalen geregeld",
+    "Instagram, YouTube, website, nieuwsbrief"
+   ],
+   [
+    "Meetgegevens ontvangen",
+    "statistieken en boekingscijfers: de startmeting"
+   ],
+   [
+    "Persoverzicht en contacten ontvangen",
+    ""
+   ],
+   [
+    "Aanspreekpunt en goedkeurder bevestigd",
+    ""
+   ],
+   [
+    "Kanaal en reactietijd bevestigd",
+    ""
+   ],
+   [
+    "Data en seizoenen bevestigd",
+    "evenementen, beurzen, pieken"
+   ],
+   [
+    "Gedeelde map aangemaakt",
+    ""
+   ],
+   [
+    "Startgesprek gedaan",
+    ""
+   ],
+   [
+    "Eerste route of verhaal gepland",
+    ""
+   ],
+   [
+    "Startdatum bevestigd",
+    ""
+   ]
   ]
  },
  "toegang": {
   "heads": [
    "Platform",
-   "Wat is nodig",
    "Ontvangen",
    "Rechten",
    "Status",

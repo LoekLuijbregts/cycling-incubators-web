@@ -38,3 +38,4 @@ button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .center img{height:60px;margin-bottom:24px}
 .center input{margin-bottom:12px}
 @media(max-width:600px){.row{grid-template-columns:1fr}table{display:block;overflow-x:auto}}
+.lang a{text-decoration:none;color:var(--soft)}.lang a.on{color:var(--ink);font-weight:600}

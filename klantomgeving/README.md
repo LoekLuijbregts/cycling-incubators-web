@@ -3,6 +3,10 @@
 Eenvoudige website (geen build nodig) waarin klanten inloggen, de documenten online invullen en later aanpassen,
 akkoord geven en hun maandrapporten lezen. Beheer ziet alle klanten.
 
+Tweetalig (NL/EN, knop rechtsboven). Teksten staan in `docs.js` (Nederlands) en `en.js` (Engelse vertaling per Nederlandse tekst).
+Zoekmachines worden buitengesloten (`noindex`, `robots.txt`, `_headers`).
+Adres: portal.cyclingincubators.com
+
 Documenten komen uit de tien ontwerpen: vragenlijst, opdrachtbrief, voorstel/akkoord, startlijst, toegangslijst, contentplan, maandrapport.
 De velden staan in `docs.js` (gegenereerd uit de PDF-ontwerpen). Pas daar teksten aan.
 
@@ -22,6 +26,11 @@ Zonder Supabase-gegevens in `config.js` blijft alles in je eigen browser.
 
 ## Privacy
 Klantantwoorden zijn bedrijfsgegevens. Gebruik een EU-regio, geef alleen uitgenodigde gebruikers toegang en neem het gebruik van de omgeving op in je algemene voorwaarden en verwerkersafspraken.
+
+## Handig
+- Beheer > Voorbeeldklant aanmaken: klant met voorbeeldantwoorden om te laten zien.
+- Beheerder ziet op het overzicht 'Kopieer alle antwoorden als tekst', om zelf in ChatGPT of Claude te plakken (geen API-kosten).
+- Nieuwe vragen: voeg ze onderaan toe, anders schuiven bestaande antwoorden naar de verkeerde vraag.
 
 ## Nog niet gebouwd
 Dashboard met cijfers, downloads van foto's en een winkel. De basis (inloggen, klant, rechten) staat er al voor.
