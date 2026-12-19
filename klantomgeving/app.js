@@ -1,4 +1,5 @@
 import { OFFER_FIELDS, workspaceFrom, offerText, outreachText, reviewPatch, DEMO_RESPONSES } from './workspace.mjs';
+import { readProfiles, profileResponses } from './demo-profiles.mjs';
 import DOCS from './docs.js';
 import EN from './en.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
@@ -57,12 +58,15 @@ const stepOf = k => STEPS.find(s => s.key === k)[lang];
 let sb = null;
 const L = { get: k => { try { return JSON.parse(localStorage.getItem('ci_workspace_demo_v2_' + k)) } catch { return null } },
             set: (k, v) => { try { localStorage.setItem('ci_workspace_demo_v2_' + k, JSON.stringify(v)) } catch {} } };
+const caseProfiles = () => DEMO ? L.get('caseProfiles') || [] : [];
+const selectedDemo = () => caseProfiles().some(p => p.id === L.get('selected')) ? L.get('selected') : 'demo';
+const currentCase = () => DEMO ? caseProfiles().find(p => p.id === S.client) : null;
 
 const store = DEMO ? {
   async user() { return { id: 'demo-user', email: 'demo@example.test' }; },
-  async profile() { return { email: 'demo@example.test', is_admin: L.get('role') === 'admin', client_id: 'demo' }; },
+  async profile() { return { email: 'demo@example.test', is_admin: L.get('role') === 'admin', client_id: selectedDemo() }; },
   async login() {}, async logout() {},
-  async clients() { return [{ id: 'demo', name: 'Studio Noord' }, ...(L.get('clients') || [])]; },
+  async clients() { return [{ id: 'demo', name: 'Studio Noord' }, ...caseProfiles().map(p => ({id: p.id, name: p.name})), ...(L.get('clients') || [])]; },
   async addClient(name) { const c = L.get('clients') || [], id = 'c' + Date.now(); c.push({ id, name }); L.set('clients', c); return id; },
   async getResp(c, d) { return (L.get('resp') || {})[c + '/' + d] || {}; },
   async saveResp(c, d, data) { const r = L.get('resp') || {}; r[c + '/' + d] = data; L.set('resp', r); },
@@ -117,21 +121,47 @@ const shell = (inner, back) => `
   <a class="brand" href="#/" aria-label="Cycling Incubators"><img src="logo.png" alt="Cycling Incubators"><span>${w('Jouw werkruimte', 'Your workspace')}</span></a>
   <div class="workspace-name"><span class="tiny">${w('SAMENWERKING', 'WORKSPACE')}</span><strong>${esc(S.clientName || w('Welkom', 'Welcome'))}</strong><span class="workspace-dot">${w('Met Loek Luijbregts', 'With Loek Luijbregts')}</span></div>
   ${S.client ? `<nav class="side-nav" aria-label="${w('Werkruimte', 'Workspace')}">
-  ${navItem('', w('Overzicht', 'Overview'), 'home')}${navItem('aanbod', w('Je aanbod', 'Your offer'), 'pen')}${navItem('gesprek', w('Eerste gesprek', 'First conversation'), 'chat')}${navItem('afspraken', w('Onze afspraken', 'Our agreement'), 'file')}${navItem('rapporten', w('Resultaten', 'Results'), 'chart')}
+  ${navItem('', w('Overzicht', 'Overview'), 'home')}${navItem('aanbod', w('Je aanbod', 'Your offer'), 'pen')}${navItem('gesprek', esc(currentCase()?.actionLabel || w('Eerste gesprek', 'First conversation')), 'chat')}${navItem('afspraken', w('Onze afspraken', 'Our agreement'), 'file')}${navItem('rapporten', w('Resultaten', 'Results'), 'chart')}
   </nav><div class="nav-secondary">${navItem('documenten', w('Bronnen & documenten', 'Sources & documents'), 'folder')}</div>` : ''}
   ${S.profile?.is_admin ? `<a class="admin-link" href="#/admin">${icon('folder')}${u('admin')}</a>` : ''}
   <a class="partner" href="mailto:loek@cyclingincubators.com"><span class="avatar">L.</span><span><strong>Loek Luijbregts</strong><small>${w('Een vraag? Mail me.', 'A question? Email me.')}</small></span>${icon('mail')}</a>
 </aside>
 <section class="workspace-shell">
   <header class="topbar"><a href="#/" class="mobile-brand">CI<span> / ${w('Werkruimte', 'Workspace')}</span></a><span class="topbar-caption">${w('Goed werk begint met een goed gesprek.', 'Good work starts with a good conversation.')}</span><nav aria-label="${w('Account', 'Account')}"><span class="lang"><a href="#" data-l="nl" class="${lang === 'nl' ? 'on' : ''}">NL</a><a href="#" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</a></span>${S.profile && !DEMO ? `<a href="#" id="out">${u('out')}</a>` : ''}</nav></header>
-  ${DEMO ? `<div class="demo-strip"><span><b>${w('Voorbeeldomgeving', 'Example workspace')}</b> · ${w('Fictieve gegevens. Wijzigingen blijven op dit apparaat.', 'Fictional data. Changes stay on this device.')}</span><button class="text-button" data-demo-role>${S.profile?.is_admin ? w('Bekijk als klant', 'View as client') : w('Bekijk als Loek', 'View as Loek')}</button><button class="text-button" data-demo-reset>${w('Herstel voorbeeld', 'Reset example')}</button></div>` : ''}
-  <main>${back ? `<a class="back-link" href="#/">← ${w('Overzicht', 'Overview')}</a>` : ''}${inner}</main>
+  ${DEMO ? `<div class="demo-strip"><span><b>${w('Voorbeeldomgeving', 'Example workspace')}</b> · ${currentCase() ? w('Privéprofielen op dit apparaat.', 'Private profiles on this device.') : w('Fictieve gegevens. Wijzigingen blijven op dit apparaat.', 'Fictional data. Changes stay on this device.')}</span><div class="profile-picker"><label for="case-select">${w('Profiel', 'Profile')}</label><select id="case-select"><option value="demo" ${S.client === 'demo' ? 'selected' : ''}>Studio Noord · fictief</option>${caseProfiles().map(p => `<option value="${esc(p.id)}" ${S.client === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div><button class="text-button" id="import-cases">${w('Laad privéprofielen', 'Load private profiles')}</button><input id="case-file" type="file" accept="application/json,.json" hidden><button class="text-button" data-demo-role>${S.profile?.is_admin ? w('Bekijk als klant', 'View as client') : w('Bekijk als Loek', 'View as Loek')}</button><button class="text-button" data-demo-reset>${w('Herstel dit profiel', 'Reset this profile')}</button><span id="import-error" role="alert"></span></div>` : ''}
+  <main>${back ? `<a class="back-link" href="#/">← ${w('Overzicht', 'Overview')}</a>` : ''}${currentCase() ? `<div class="case-context"><span class="eyebrow">${esc(currentCase().kind)} · ${esc(currentCase().asOf)}</span><p>${esc(currentCase().context)}</p><small>${w('Reconstructie: afspraken en terugblik uit bronnen; aanbodteksten, feedback en vervolgstappen zijn concepten voor deze preview. Geen actuele klantstatus.', 'Reconstruction: agreements and retrospective from sources; offer copy, feedback and next steps are preview drafts. This is not a live client status.')}</small></div>` : ''}${inner}</main>
 </section></div>`;
 const bind = () => {
   const o = document.getElementById('out'); if (o) o.onclick = async e => { e.preventDefault(); await flushWorkspace(); await store.logout(); location.hash = ''; location.reload(); };
   document.querySelectorAll('[data-l]').forEach(a => a.onclick = async e => { e.preventDefault(); await flushWorkspace(); lang = a.dataset.l; LS.set('ci_lang', lang); document.documentElement.lang = lang; route(); });
   document.querySelectorAll('[data-demo-role]').forEach(a => a.onclick = async () => { await flushWorkspace(); L.set('role', S.profile?.is_admin ? 'client' : 'admin'); await refreshIdentity(); });
-  document.querySelectorAll('[data-demo-reset]').forEach(a => a.onclick = async () => { await flushWorkspace(); L.set('resp', DEMO_RESPONSES); L.set('reports', []); L.set('appr', {}); await refreshIdentity(); });
+  document.querySelectorAll('[data-demo-reset]').forEach(a => a.onclick = async () => {
+    await flushWorkspace();
+    const profile = currentCase(), id = S.client;
+    const resp = Object.fromEntries(Object.entries(L.get('resp') || {}).filter(([key]) => !key.startsWith(id + '/')));
+    L.set('resp', { ...resp, ...(profile ? profileResponses([profile]) : DEMO_RESPONSES) });
+    L.set('reports', [...(L.get('reports') || []).filter(r => r.client_id !== id), ...(profile?.reports || [])]);
+    L.set('appr', Object.fromEntries(Object.entries(L.get('appr') || {}).filter(([key]) => !key.startsWith(id + '/'))));
+    await refreshIdentity();
+  });
+  const select = document.getElementById('case-select');
+  if (select) select.onchange = async () => { await flushWorkspace(); L.set('selected', select.value); await refreshIdentity(); };
+  const file = document.getElementById('case-file'), load = document.getElementById('import-cases');
+  if (load) load.onclick = () => file.click();
+  if (file) file.onchange = async () => {
+    try {
+      if (!file.files[0]) return;
+      if (file.files[0].size > 500000) throw new Error('Profielbestand is te groot.');
+      const profiles = readProfiles(JSON.parse(await file.files[0].text()));
+      await flushWorkspace();
+      const ids = new Set(profiles.map(p => p.id));
+      L.set('caseProfiles', [...caseProfiles().filter(p => !ids.has(p.id)), ...profiles]);
+      L.set('resp', { ...(L.get('resp') || {}), ...profileResponses(profiles) });
+      L.set('reports', [...(L.get('reports') || []).filter(r => !ids.has(r.client_id)), ...profiles.flatMap(p => p.reports)]);
+      L.set('selected', profiles[0].id);
+      await refreshIdentity();
+    } catch (error) { document.getElementById('import-error').textContent = error.message; }
+  };
 };
 
 /* ---------- formulier-opbouw uit docs.js ---------- */
@@ -222,9 +252,9 @@ async function viewHome() {
   const [responses, reports] = await Promise.all([store.allResp(S.client), store.reports(S.client)]);
   const data = workspaceFrom(responses), review = data.status === 'review', ready = data.status === 'ready';
   const nextTitle = review ? (S.profile.is_admin ? w('Een aanbod om samen te bekijken.', 'An offer to review together.') : w('Je aanbod ligt klaar voor feedback.', 'Your offer is ready for feedback.')) : ready ? w('Maak je eerste gesprek concreet.', 'Prepare your first conversation.') : w('Maak helder wat iemand bij je koopt.', 'Make it clear what someone can buy.');
-  const nextLead = review ? w('Je werkversie en je vraag staan bij elkaar. Gebruik ze in jullie volgende gesprek.', 'Your working draft and question are together. Use them in your next conversation.') : ready ? w('Kies een bedrijf, bereid je bericht voor en spreek een volgende stap af.', 'Choose a company, prepare your message and agree a next step.') : w('Voor wie is het, wat krijgt diegene en waarom is dat waardevol? Je werkversie staat al klaar.', 'Who is it for, what do they receive and why does it matter? Your working draft is ready.');
+  const nextLead = currentCase()?.nextLead || (review ? w('Je werkversie en je vraag staan bij elkaar. Gebruik ze in jullie volgende gesprek.', 'Your working draft and question are together. Use them in your next conversation.') : ready ? w('Kies een bedrijf, bereid je bericht voor en spreek een volgende stap af.', 'Choose a company, prepare your message and agree a next step.') : w('Voor wie is het, wat krijgt diegene en waarom is dat waardevol? Je werkversie staat al klaar.', 'Who is it for, what do they receive and why does it matter? Your working draft is ready.'));
   $app.innerHTML = shell(`${pageHeading(w('JOUW WERKPLEK MET LOEK', 'YOUR WORKSPACE WITH LOEK'), w('Je volgende stap,<br><em>samen met Loek.</em>', 'Your next step,<br><em>together with Loek.</em>'))}
-  <div class="home-grid"><section class="next-card"><div class="eyebrow">${w('NU AAN DE SLAG', 'YOUR NEXT STEP')}<span>${review ? '02' : ready ? '03' : '01'}</span></div><h2>${nextTitle}</h2><p>${nextLead}</p><a class="btn ink" href="#/${ready ? 'gesprek' : 'aanbod'}">${ready ? w('Bereid je gesprek voor', 'Prepare your conversation') : w('Werk verder aan je aanbod', 'Work on your offer')}${icon()}</a><div class="next-owner"><span class="owner-dot"></span>${review ? w('Loek is aan zet', 'Loek’s turn') : w('Jij bent aan zet · Loek denkt mee', 'Your turn · Loek works with you')}</div></section>
+  <div class="home-grid"><section class="next-card"><div class="eyebrow">${w('NU AAN DE SLAG', 'YOUR NEXT STEP')}<span>${review ? '02' : ready ? '03' : '01'}</span></div><h2>${esc(currentCase()?.nextTitle || nextTitle)}</h2><p>${esc(nextLead)}</p><a class="btn ink" href="#/${ready ? 'gesprek' : 'aanbod'}">${ready ? w('Bereid je gesprek voor', 'Prepare your conversation') : w('Werk verder aan je aanbod', 'Work on your offer')}${icon()}</a><div class="next-owner"><span class="owner-dot"></span>${review ? w('Loek is aan zet', 'Loek’s turn') : w('Jij bent aan zet · Loek denkt mee', 'Your turn · Loek works with you')}</div></section>
   <section class="roles-card"><div class="eyebrow">${w('ZO WERKEN WE SAMEN', 'HOW WE WORK TOGETHER')}</div><div class="role-row"><span class="role-initial">${esc(S.clientName?.charAt(0) || 'J')}</span><div><h3>${w('Jij brengt de praktijk.', 'You bring the real situation.')}</h3><p>${w('Je ervaring, voorbeelden en wat je wilt bereiken. Korte antwoorden zijn genoeg.', 'Your experience, examples and what you want to achieve. Short answers are enough.')}</p></div></div><div class="role-row"><span class="role-initial dark">L.</span><div><h3>${w('Loek helpt kiezen en uitwerken.', 'Loek helps you choose and build.')}</h3><p>${w('Van losse gedachten naar een aanbod, een prijs en een gesprek waar je mee verder kunt.', 'From scattered ideas to an offer, a price and a conversation you can act on.')}</p></div></div><a class="inline-link" href="#/afspraken">${w('Bekijk onze afspraken', 'View our agreement')}${icon()}</a></section></div>
   <div class="section-heading"><div><div class="eyebrow">${w('DIT BOUWEN WE OP', 'WHAT WE ARE BUILDING')}</div><h2>${w('Alles wat je nodig hebt om verder te komen.', 'What you need to move forward.')}</h2></div><a class="inline-link" href="#/aanbod">${w('Open je werkversie', 'Open your draft')}${icon()}</a></div>
   <div class="home-bottom"><section class="offer-teaser">${offerPaper(data, true)}</section><div class="side-stack"><a class="resource-card" href="#/gesprek"><span class="resource-icon">${icon('chat')}</span><div><h3>${w('Van aanbod naar gesprek', 'From offer to conversation')}</h3><p>${w('Een eerste bericht op basis van jouw aanbod. Klaar om zelf aan te passen.', 'A first message based on your offer. Ready for you to adapt.')}</p></div>${icon()}</a><a class="resource-card" href="#/rapporten"><span class="resource-icon">${icon('chart')}</span><div><h3>${w('Wat heeft het opgeleverd?', 'What did it lead to?')}</h3><p>${reports.length ? w(`${reports.length} gedeelde update(s).`, `${reports.length} shared update(s).`) : w('Hier verzamelen we resultaten en besluiten. Er is nog geen update gedeeld.', 'Collect results and decisions here. No update has been shared yet.')}</p></div>${icon()}</a><p class="quiet-note">${w('Een compliment, een aanvraag en een betaalde opdracht zijn verschillende signalen. We houden ze uit elkaar.', 'A compliment, an enquiry and a paid assignment are different signals. We keep them separate.')}</p></div></div>`);
@@ -276,23 +306,39 @@ function bindCopy(id, text, outputId) {
 }
 async function viewOffer() {
   const data = workspaceFrom(await store.allResp(S.client));
+  const fields = currentCase() ? OFFER_FIELDS.map(field => {
+    const [key] = field;
+    if (key === 'buyer') return [key, 'Voor wie is dit?', 'Who is this for?', 'Kies één herkenbare koper, klant of bezoeker.', 'Choose one recognisable buyer, client or visitor.'];
+    if (key === 'problem') return [key, 'Waar help je bij?', 'What do you help with?', 'Wat zoekt of mist die persoon?', 'What is this person looking for or missing?'];
+    if (key === 'deliverable') return [key, 'Wat krijgt de klant of bezoeker?', 'What does the client or visitor receive?', 'Beschrijf wat iemand concreet krijgt.', 'Describe what someone actually receives.'];
+    if (key === 'benefit') return [key, 'Wat maakt dat waardevol?', 'Why is that valuable?', 'Wat wordt makkelijker, beter of mogelijk? Maak onderscheid tussen een doel en een resultaat.', 'What becomes easier, better or possible? Keep goals and results separate.'];
+    return field;
+  }) : OFFER_FIELDS;
   $app.innerHTML = shell(`${pageHeading(w('SAMEN SCHERPSTELLEN', 'WORKING TOGETHER'), w('Een aanbod dat je<br><em>kunt uitleggen.</em>', 'An offer you<br><em>can explain.</em>'), w('Werk aan de tekst, bekijk wat er verandert en leg je vraag aan Loek voor.', 'Work on the text, see it take shape and leave your question for Loek.'))}
   <div class="work-toolbar"><span class="status-pill" id="work-status">${statusLabel(data.status)}</span><button class="save-status" id="work-save" type="button" aria-live="polite">${w('Alles wat je invult wordt bewaard', 'Your changes are saved automatically')}</button></div>
-  <div class="editor-grid"><div class="work-editor"><div class="editor-intro"><span class="eyebrow">${w('JOUW WERKVERSIE', 'YOUR WORKING DRAFT')}</span><p>${w('Schrijf zoals je het aan iemand zou vertellen. De tekst hoeft nog niet perfect te zijn.', 'Write as you would explain it to someone. It does not need to be perfect yet.')}</p></div>${OFFER_FIELDS.map(([key, nl, en, hintNl, hintEn]) => workField(key, w(nl, en), w(hintNl, hintEn), data[key], ['title', 'price'].includes(key))).join('')}
+  <div class="editor-grid"><div class="work-editor"><div class="editor-intro"><span class="eyebrow">${w('JOUW WERKVERSIE', 'YOUR WORKING DRAFT')}</span><p>${w('Schrijf zoals je het aan iemand zou vertellen. De tekst hoeft nog niet perfect te zijn.', 'Write as you would explain it to someone. It does not need to be perfect yet.')}</p></div>${fields.map(([key, nl, en, hintNl, hintEn]) => workField(key, w(nl, en), w(hintNl, hintEn), data[key], ['title', 'price'].includes(key))).join('')}
   <section class="feedback-box">${workField('note', w('Waar wil je met Loek naar kijken?', 'What would you like to discuss with Loek?'), w('Een concrete twijfel of vraag is genoeg.', 'One specific question or doubt is enough.'), data.note)}${coachFeedback(data)}<div id="review-control">${reviewControl(data)}</div></section></div>
   <aside class="preview-column"><div class="preview-label"><span class="eyebrow">${w('ZO KOMT HET OVER', 'HOW IT READS')}</span><span class="live-dot">${w('Je tekst verschijnt hier', 'Your text appears here')}</span></div><div id="offer-preview">${offerPaper(data)}</div><button id="copy-offer" class="btn ghost full-width">${w('Kopieer je aanbod', 'Copy your offer')}${icon('file')}</button><span class="hint" id="copy-message" aria-live="polite"></span></aside></div>`);
   bind(); wireWorkspace(data); bindReview(); bindCopy('copy-offer', () => offerText(data, lang), 'copy-message');
 }
 async function viewConversation() {
   const data = workspaceFrom(await store.allResp(S.client));
-  $app.innerHTML = shell(`${pageHeading(w('VAN AANBOD NAAR OPDRACHT', 'FROM OFFER TO ASSIGNMENT'), w('Een echt gesprek<br><em>begint klein.</em>', 'A real conversation<br><em>starts small.</em>'), w('Kies wie je wilt benaderen. Hieronder staat een eerste bericht, samengesteld uit je eigen aanbod.', 'Choose who to approach. Below is a first message assembled from your own offer.'))}
+  $app.innerHTML = shell(`${pageHeading(w('VAN AANBOD NAAR OPDRACHT', 'FROM OFFER TO ASSIGNMENT'), currentCase() ? esc(currentCase().actionTitle) : w('Een echt gesprek<br><em>begint klein.</em>', 'A real conversation<br><em>starts small.</em>'), currentCase() ? esc(currentCase().actionLead) : w('Kies wie je wilt benaderen. Hieronder staat een eerste bericht, samengesteld uit je eigen aanbod.', 'Choose who to approach. Below is a first message assembled from your own offer.'))}
   <div class="conversation-grid"><section class="work-editor">${workField('prospects', w('Met wie wil je hierover spreken?', 'Who would you like to speak with?'), w('Noem een bedrijf of contact en waarom je juist nu aan hen denkt.', 'Name a company or contact and why you are thinking of them now.'), data.prospects)}<div class="small-guide"><div class="eyebrow">${w('VOOR JE OP VERZENDEN DRUKT', 'BEFORE YOU SEND')}</div><ol><li>${w('Maak de aanleiding persoonlijk en controleer de naam.', 'Make the reason personal and check the name.')}</li><li>${w('Vraag om één logische volgende stap.', 'Ask for one sensible next step.')}</li><li>${w('Kies een moment om op te volgen.', 'Choose when to follow up.')}</li></ol></div><button class="save-status" id="work-save" aria-live="polite">${w('Alles wat je invult wordt bewaard', 'Your changes are saved automatically')}</button></section>
   <section class="message-paper"><div class="paper-top"><span>${w('JE EERSTE BERICHT', 'YOUR FIRST MESSAGE')}</span><span>${w('Concept', 'Draft')}</span></div><label class="sr-only" for="outreach-draft">${w('Bericht voor je opdrachtgever', 'Message for your buyer')}</label><textarea id="outreach-draft" data-work="message">${esc(data.message || outreachText(data, lang))}</textarea><p class="field-hint">${w('Vervang [naam] en [je naam] en voeg je echte aanleiding toe. Dit is een begintekst op basis van wat je invulde.', 'Replace [name] and [your name] and add your real reason for reaching out. This is a starting text based on your inputs.')}</p><button id="copy-outreach" class="btn">${w('Kopieer je bericht', 'Copy your message')}${icon()}</button><p class="hint" id="message-copy" aria-live="polite"></p></section></div>`);
   bind(); wireWorkspace(data);
   const message = document.getElementById('outreach-draft'); message.oninput = () => { message.dataset.edited = 'true'; };
   bindCopy('copy-outreach', () => message.value, 'message-copy');
 }
+function caseSources(profile) {
+  return `<div class="case-sources"><span class="eyebrow">${w('BRONNEN BIJ DIT PROFIEL', 'PROFILE SOURCES')}</span>${profile.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}${icon()}</a>`).join('')}</div>`;
+}
+function viewCaseAgreement(profile) {
+  $app.innerHTML = shell(`${pageHeading(w('BEVESTIGDE OPDRACHT', 'CONFIRMED ENGAGEMENT'), w('Dit is wat we<br><em>hebben afgesproken.</em>', 'What we<br><em>agreed.</em>'), w('Historische afspraken uit de bronstukken. Concepten en nog niet bevestigde uitbreidingen staan daar expliciet bij.', 'Historical agreements from source documents. Drafts and unconfirmed extensions are labelled.'))}<div class="agreement-grid"><section class="agreement-paper">${profile.agreement.map(a => `<div class="agreement-item"><span class="eyebrow">${esc(a.title)}</span><p>${esc(a.value)}</p></div>`).join('')}</section><aside class="agreement-side"><h2>${w('Terug naar de bron', 'Back to the source')}</h2><p>${w('Deze reconstructie vervangt de oorspronkelijke afspraak niet. Bronmails openen in je eigen mailbox.', 'This reconstruction does not replace the original agreement. Source emails open in your own mailbox.')}</p>${caseSources(profile)}</aside></div>`);
+  bind();
+}
 async function viewAgreement() {
+  if (currentCase()) return viewCaseAgreement(currentCase());
   const responses = await store.allResp(S.client), brief = responses.brief || {};
   const sections = [[w('Waar we samen aan werken', 'What we work on together'), brief['f0.l0']], [w('Wat binnen de samenwerking valt', 'Scope of our work together'), brief['f10.l0']], [w('Start', 'Start'), brief['f11.r0']], [w('Eerste oplevering', 'First delivery'), brief['f11.r1']]];
   $app.innerHTML = shell(`${pageHeading(w('ONZE SAMENWERKING', 'OUR WORK TOGETHER'), w('Duidelijk voor jou.<br><em>Duidelijk voor mij.</em>', 'Clear for you.<br><em>Clear for me.</em>'), w('Hier staan de afspraken met Loek. De prijs van het aanbod dat jij aan je eigen klant doet, staat bij Je aanbod.', 'These are your agreements with Loek. The price you propose to your own buyer is in Your offer.'))}<div class="agreement-grid"><section class="agreement-paper">${sections.map(([title, value]) => `<div class="agreement-item"><span class="eyebrow">${title}</span><p>${esc(value || w('Nog samen vast te leggen.', 'Still to agree together.'))}</p></div>`).join('')}<a class="inline-link" href="#/brief">${w('Open de volledige opdrachtbrief', 'Open the full project brief')}${icon()}</a></section><aside class="agreement-side"><h2>${w('Voorstel en akkoord', 'Proposal and agreement')}</h2><p>${w('Het voorstel en de voorwaarden ontvang je van Loek. Controleer die samen voordat je akkoord geeft.', 'You receive the proposal and terms from Loek. Review them together before agreeing.')}</p><a class="btn ghost" href="#/voorstel">${w('Bekijk het akkoord', 'View agreement')}${icon()}</a><a class="inline-link" href="mailto:loek@cyclingincubators.com">${w('Stel een vraag aan Loek', 'Ask Loek a question')}${icon('mail')}</a></aside></div>`);
@@ -310,6 +356,7 @@ async function viewDoc(key) {
   bind(); wireAutosave(S.client, key, data);
 }
 async function viewVoorstel() {
+  if (currentCase()) return viewCaseAgreement(currentCase());
   const a = await store.getApproval(S.client, 'voorstel'), meta = stepOf('voorstel');
   $app.innerHTML = shell(`<div class="label">${u('doc')}</div><h1>${meta[0]}</h1><p class="lead">${u('voorstelLead')}</p>
   <div class="card">${a ? `<b>${u('okBy')} ${esc(a.naam)}</b><div class="hint">${u('on')} ${new Date(a.approved_at).toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB')}</div>` :
@@ -325,7 +372,8 @@ async function viewVoorstel() {
 }
 async function viewRapporten() {
   const reps = await store.reports(S.client), F = u('repF');
-  $app.innerHTML = shell(`<div class="label">${u('doc')}</div><h1>${u('repH')}</h1><p class="lead">${u('repLead')}</p>
+  $app.innerHTML = shell(`<div class="label">${u('doc')}</div><h1>${currentCase() ? w('Resultaten & open punten', 'Results & open questions') : u('repH')}</h1><p class="lead">${currentCase() ? w('Terugblik op basis van de genoemde bronnen. Geen automatisch gemeten dashboard.', 'Retrospective based on the listed sources. These are not automatically measured metrics.') : u('repLead')}</p>
+  ${currentCase() ? caseSources(currentCase()) : ''}
   ${reps.map(r => `<div class="card"><h2>${esc(r.maand)}</h2>${F.map(([k, t]) => r.data[k] ? `<div class="label">${t}</div><p style="white-space:pre-wrap;margin-top:0">${esc(r.data[k])}</p>` : '').join('')}</div>`).join('') || `<div class="card">${u('noRep')}</div>`}
   ${S.profile.is_admin ? `<div class="card"><h2>${u('newRep')}</h2><div class="row"><label>${u('month')}</label><input type="text" id="m" placeholder="November 2026"></div>
   ${F.map(([k, t]) => `<div class="hint">${t}</div><textarea data-r="${k}"></textarea>`).join('')}<button id="add">${u('addRep')}</button></div>` : ''}`, true);

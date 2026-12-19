@@ -34,6 +34,14 @@ Open http://127.0.0.1:8000/demo.html. Deze aparte ingang gebruikt uitsluitend fi
 
 `index.html` blijft de normale ingang met Supabase-login. Nieuwe vormgeving eerst beoordelen via de Git/Netlify deploy preview op `/demo.html`; pas na akkoord samenvoegen naar `main`, dat de productiepublicatie start.
 
+### Privéprofielen in de preview
+
+`Laad privéprofielen` leest een lokaal JSON-bestand via de browser File API. Het bestand wordt niet geüpload. De inhoud wordt gevalideerd en uitsluitend in lokale demo-opslag gezet. De profielkiezer is beschikbaar in beide demorollen en bewaart de keuze na herladen. `Herstel dit profiel` herstelt alleen het gekozen profiel; andere profielen blijven behouden.
+
+Het bundelformaat is `version: 1` met maximaal tien `profiles`. De validator staat in `demo-profiles.mjs`; de tests bevatten alleen een fictieve fixture. Een profiel bevat context en peildatum, afspraken, bronlinks, eigen conceptteksten en brongebonden terugblik. Historische akkoorden worden alleen weergegeven: import maakt geen accounts, juridische akkoorden of Supabase-rijen aan. Externe bronlinks openen pas na een klik.
+
+Vertrouwelijke profielbestanden horen buiten de repository en publicatiemap. Wie alleen de previewlink heeft, krijgt Studio Noord te zien; privéprofielen zijn alleen beschikbaar in de browser waarin ze geladen zijn. Op een ander apparaat of in een andere browser moet het private bestand opnieuw worden geladen. Gebruik een vertrouwde browser op een eigen apparaat voor lokale klantgegevens.
+
 ## Live zetten
 1. Maak op supabase.com een project, kies een **EU-regio**.
 2. Plak `supabase/schema.sql` in de SQL Editor en voer uit.
@@ -49,7 +57,7 @@ Klantantwoorden zijn bedrijfsgegevens. Gebruik een EU-regio, geef alleen uitgeno
 
 ## Inloggen controleren
 
-Voer vanuit de repository-root `node --test tests/portal-auth.test.mjs tests/portal-workspace.test.mjs` uit. De controles gebruiken synthetische profielen en toetsen profielselectie, foutafhandeling, overname van oude input, werkstatussen en tekstuitvoer zonder verzonnen details.
+Voer vanuit de repository-root `node --test tests/portal-auth.test.mjs tests/portal-workspace.test.mjs tests/portal-profiles.test.mjs` uit. De controles gebruiken synthetische profielen en toetsen profielselectie, foutafhandeling, overname van oude input, werkstatussen, tekstuitvoer en de grenzen van profielimport.
 
 Browsercontrole uitgevoerd op de lokale demo: aanbod bewerken, bewaren na navigatie/herladen, eigen bericht bewaren, aanbod kopiëren, feedback vragen, wisselen naar Loek, reactie bewaren, markeren als besproken en teruglezen als klant. Desktop en 390px mobiel bekeken. Schrijfacties met echte klantaccounts en gelijktijdige bewerking zijn nog niet getest.
 
