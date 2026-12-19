@@ -73,7 +73,11 @@ const store = DEMO ? {
   async linkUser() { throw new Error('Needs Supabase.'); },
 } : {
   async user() { const { data } = await sb.auth.getUser(); return data.user; },
-  async profile() { const { data } = await sb.from('profiles').select('email,is_admin,client_id').single(); return data; },
+  async profile(userId) {
+    const { data, error } = await sb.from('profiles').select('email,is_admin,client_id').eq('id', userId).single();
+    if (error) throw error;
+    return data;
+  },
   async login(email) {
     const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
     if (error) throw error;
@@ -98,7 +102,7 @@ const store = DEMO ? {
 };
 
 /* ---------- staat en kader ---------- */
-const S = { profile: null, client: null, clientName: '' };
+const S = { profile: null, client: null, clientName: '', loadError: false };
 const shell = (inner, back) => `
 <header><a href="#/"><img src="logo.png" alt="Cycling Incubators"></a>
 <nav>${S.clientName ? `<span>${esc(S.clientName)}</span>` : ''}${S.profile?.is_admin ? `<a href="#/admin">${u('admin')}</a>` : ''}
@@ -234,18 +238,64 @@ function viewLogin() {
   <input type="email" id="e" placeholder="name@company.com"><button id="go" style="width:100%">${u('send')}</button><p class="hint" id="m"></p></div>`);
   document.querySelector('header').style.display = 'flex'; document.querySelector('main').style.paddingTop = '0';
   bind();
-  document.getElementById('go').onclick = async () => {
-    const m = document.getElementById('m');
-    try { await store.login(document.getElementById('e').value.trim()); m.textContent = u('checkMail'); } catch (e) { m.textContent = u('loginFail'); }
+  const go = document.getElementById('go');
+  const cooldownKey = 'ci_login_retry_after';
+  const checkMail = () => lang === 'nl' ? 'Check je mail en gebruik alleen de nieuwste inloglink.' : 'Check your email and use only the newest sign-in link.';
+  const updateCooldown = () => {
+    const remaining = Number(LS.get(cooldownKey) || 0) - Date.now();
+    go.disabled = remaining > 0;
+    if (remaining > 0) setTimeout(() => { if (go.isConnected) updateCooldown(); }, remaining);
   };
+  updateCooldown();
+  go.onclick = async () => {
+    const m = document.getElementById('m');
+    if (Number(LS.get(cooldownKey) || 0) > Date.now()) { m.textContent = checkMail(); return updateCooldown(); }
+    go.disabled = true;
+    try {
+      await store.login(document.getElementById('e').value.trim());
+      LS.set(cooldownKey, String(Date.now() + 60000));
+      m.textContent = checkMail();
+    } catch (e) {
+      if (e.status === 429) {
+        LS.set(cooldownKey, String(Date.now() + 60000));
+        m.textContent = lang === 'nl' ? 'Er zijn te snel meerdere links aangevraagd. Wacht enkele minuten en gebruik de nieuwste e-mail.' : 'Too many links were requested. Wait a few minutes and use the newest email.';
+      } else m.textContent = u('loginFail');
+    } finally { updateCooldown(); }
+  };
+}
+
+function viewLoadError() {
+  const heading = lang === 'nl' ? 'Je account kon niet worden geladen' : 'Your account could not be loaded';
+  const message = lang === 'nl' ? 'Er ging iets mis bij het ophalen van je profiel. Vraag geen nieuwe inloglink aan. Probeer opnieuw; blijft dit gebeuren, neem dan contact op met Loek.' : 'Something went wrong while loading your profile. Do not request another sign-in link. Try again, or contact Loek if the problem persists.';
+  const retry = lang === 'nl' ? 'Opnieuw proberen' : 'Try again';
+  $app.innerHTML = shell(`<div class="center"><h1>${heading}</h1><p class="lead" role="alert">${message}</p><button id="retry">${retry}</button></div>`);
+  bind();
+  document.getElementById('retry').onclick = () => refreshIdentity();
+}
+
+async function refreshIdentity() {
+  try {
+    const us = await store.user();
+    S.profile = us ? await store.profile(us.id) : null;
+    S.client = S.profile?.client_id || null;
+    S.clientName = S.client ? (await store.clients()).find(c => c.id === S.client)?.name || '' : '';
+    S.loadError = false;
+  } catch {
+    S.profile = null;
+    S.client = null;
+    S.clientName = '';
+    S.loadError = true;
+  }
+  return route();
 }
 
 /* ---------- start ---------- */
 async function route() {
   document.documentElement.lang = lang;
+  if (S.loadError) return viewLoadError();
   if (!S.profile) return viewLogin();
   const k = (location.hash.replace(/^#\/?/, '') || '');
-  if (k === 'admin' && S.profile.is_admin) return viewAdmin();
+  if ((k === 'admin' || !S.client) && S.profile.is_admin) return viewAdmin();
   if (!S.client) { $app.innerHTML = shell(`<h1>${u('almostH')}</h1><p class="lead">${u('almostP')}</p>`); return bind(); }
   if (k === 'voorstel') return viewVoorstel();
   if (k === 'rapporten') return viewRapporten();
@@ -256,12 +306,10 @@ async function route() {
   if (!DEMO) {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm');
     sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    sb.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && !S.profile)) setTimeout(() => refreshIdentity(), 0);
+    });
   }
-  const us = await store.user();
-  if (us) {
-    S.profile = await store.profile();
-    S.client = S.profile?.client_id || null;
-    if (S.client) S.clientName = (await store.clients()).find(c => c.id === S.client)?.name || '';
-  }
-  window.addEventListener('hashchange', route); route();
+  window.addEventListener('hashchange', route);
+  await refreshIdentity();
 })();
