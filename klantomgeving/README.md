@@ -27,6 +27,10 @@ Zonder Supabase-gegevens in `config.js` blijft alles in je eigen browser.
 ## Privacy
 Klantantwoorden zijn bedrijfsgegevens. Gebruik een EU-regio, geef alleen uitgenodigde gebruikers toegang en neem het gebruik van de omgeving op in je algemene voorwaarden en verwerkersafspraken.
 
+## Inloggen controleren
+
+Voer vanuit de repository-root `node --test tests/portal-auth.test.mjs` uit. De regressiecontrole gebruikt synthetische profielen en controleert onder meer een beheerder die meerdere profielen mag zien: de portal moet altijd het eigen profiel selecteren. Een profielophaalprobleem toont een herstelmelding en start geen nieuwe inloglus.
+
 ## Handig
 - Beheer > Voorbeeldklant aanmaken: klant met voorbeeldantwoorden om te laten zien.
 - Beheerder ziet op het overzicht 'Kopieer alle antwoorden als tekst', om zelf in ChatGPT of Claude te plakken (geen API-kosten).
